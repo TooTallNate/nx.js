@@ -1,5 +1,11 @@
 # @nx.js/runtime
 
+## 1.0.0-beta.8
+
+### Patch Changes
+
+- fix: ship the bundled `@nx.js/inspect` fixes in `runtime.js`. `console.log()` and `inspect()` no longer print a repeated (non-circular) reference as `[Circular *n]`, and invalid `Date` objects print `Invalid Date` instead of throwing. ([#432](https://github.com/TooTallNate/nx.js/pull/432))
+
 ## 1.0.0-beta.7
 
 ### Patch Changes
