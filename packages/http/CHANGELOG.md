@@ -1,5 +1,11 @@
 # @nx.js/http
 
+## 0.0.9-beta.0
+
+### Patch Changes
+
+- fix: chunked request bodies no longer fail with `Expected \r\n after data chunk` when a chunk line ends exactly at the end of a read. `readUntilEol()` now always strips the trailing CRLF. ([#431](https://github.com/TooTallNate/nx.js/pull/431))
+
 ## 0.0.8
 
 ### Patch Changes
