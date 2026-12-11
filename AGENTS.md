@@ -399,6 +399,7 @@ feat: description of what changed
 - The repo is currently in changesets **beta prerelease mode** (`.changeset/pre.json`), so releases publish as `X.Y.Z-beta.N`. A `major`/`minor`/`patch` changeset still picks the underlying version bump; the `-beta.N` suffix is applied automatically while in pre mode.
 - All packages in `@nx.js/runtime`, `@nx.js/nro`, `@nx.js/nsp`, and `create-nxjs-app` are version-locked (see `.changeset/config.json` `fixed` array)
 - If your change touches `source/` (C code), the changeset should include `@nx.js/runtime`
+- `@nx.js/inspect` and `@nx.js/ws` are bundled into `runtime.js` (they are `devDependencies` of `@nx.js/runtime`, so changesets does **not** bump the runtime for you). If your change touches `packages/inspect/` or `packages/ws/`, the changeset must also include `@nx.js/runtime`, or the fix never reaches an nx.js release. `@nx.js/http` is not bundled (apps depend on it directly), so it only needs its own entry.
 
 ## Example Apps
 
