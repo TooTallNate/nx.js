@@ -2,6 +2,7 @@
 #include "types.h"
 #include "font.h"
 #include <harfbuzz/hb.h>
+#include <v8-external-memory-accounter.h>
 
 #include "include/core/SkBlendMode.h"
 #include "include/core/SkCanvas.h"
@@ -41,6 +42,10 @@ typedef struct nx_canvas_s {
 	// read it back via SkSurface::readPixels; ensure_surface must not recreate
 	// it as raster. `data` may be null in this mode.
 	bool gpu;
+	// Reports the size of `data` to V8. The pixels live outside the JS heap, so
+	// without this V8 sees no pressure to collect dropped canvases.
+	size_t data_size;
+	v8::ExternalMemoryAccounter external_memory;
 } nx_canvas_t;
 
 nx_canvas_t *nx_get_canvas(v8::Isolate *iso, v8::Local<v8::Value> obj);

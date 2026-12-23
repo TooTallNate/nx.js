@@ -97,6 +97,25 @@ static inline SkColor rgba_to_color(const nx_rgba_t &c, double extra_alpha) {
 static void nx_canvas_ensure_surface(Isolate *iso,
                                      nx_canvas_context_2d_t *context);
 
+// Take ownership of / release the raster buffer. All changes to `canvas->data`
+// go through these, to keep V8's external memory accounting balanced.
+// `free_canvas_data()` also runs from the GC finalizer, which is fine because
+// `Decrease()` only lowers a counter and never triggers a collection.
+static void set_canvas_data(nx_canvas_t *canvas, uint8_t *data, size_t size) {
+	canvas->data = data;
+	canvas->data_size = size;
+	canvas->external_memory.Increase(Isolate::GetCurrent(), size);
+}
+
+static void free_canvas_data(nx_canvas_t *canvas) {
+	if (!canvas->data)
+		return;
+	free(canvas->data);
+	canvas->data = nullptr;
+	canvas->external_memory.Decrease(Isolate::GetCurrent(), canvas->data_size);
+	canvas->data_size = 0;
+}
+
 // Build an SkSurface that draws directly into `canvas->data`.
 static sk_sp<SkSurface> make_raster_surface(uint8_t *data, uint32_t w,
                                             uint32_t h) {
@@ -270,10 +289,7 @@ static void nx_canvas_ensure_surface(Isolate *iso,
 
 	context->ctx = nullptr;
 	canvas->surface.reset();
-	if (canvas->data) {
-		free(canvas->data);
-		canvas->data = nullptr;
-	}
+	free_canvas_data(canvas);
 
 	if (canvas->width == 0 || canvas->height == 0) {
 		canvas->surface_dirty = false;
@@ -294,13 +310,12 @@ static void nx_canvas_ensure_surface(Isolate *iso,
 			nx_throw(iso, "out of memory");
 			return;
 		}
-		canvas->data = buffer;
+		set_canvas_data(canvas, buffer, buf_size);
 		canvas->surface =
 		    make_raster_surface(buffer, canvas->width, canvas->height);
 		if (!canvas->surface) {
 			nx_throw(iso, "Failed to create Skia surface");
-			free(canvas->data);
-			canvas->data = nullptr;
+			free_canvas_data(canvas);
 			return;
 		}
 		context->ctx = canvas->surface->getCanvas();
@@ -1936,8 +1951,7 @@ void nx_canvas_context_2d_restore(const FunctionCallbackInfo<Value> &info) {
 
 void free_canvas(nx_canvas_t *c) {
 	c->surface.reset();
-	if (c->data)
-		free(c->data);
+	free_canvas_data(c);
 	delete c;
 }
 
@@ -1969,7 +1983,7 @@ void nx_canvas_new(const FunctionCallbackInfo<Value> &info) {
 	canvas->magic = NX_CANVAS_MAGIC;
 	canvas->width = width;
 	canvas->height = height;
-	canvas->data = buffer;
+	set_canvas_data(canvas, buffer, buf_size);
 	canvas->surface_dirty = false;
 	canvas->surface = make_raster_surface(buffer, width, height);
 	Local<Object> obj = nx::NewWrapped(iso);
@@ -2854,10 +2868,7 @@ void nx_canvas_set_gpu_surface(nx_canvas_t *c, sk_sp<SkSurface> surface) {
 		return;
 	// Release the raster backing; adopt the GPU surface.
 	c->surface.reset();
-	if (c->data) {
-		free(c->data);
-		c->data = nullptr;
-	}
+	free_canvas_data(c);
 	c->surface = std::move(surface);
 	c->gpu = true;
 	c->surface_dirty = true;  // ensure_surface() will (re)wire context->ctx
